@@ -22,7 +22,8 @@ public class CorsConfig {
             "http://localhost:*",
             "http://127.0.0.1:*",
             "https://sabarigiri-code.github.io",
-            "https://*.github.io"
+            "https://*.github.io",
+            "https://*.vercel.app"
         ));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(List.of("*"));
@@ -46,7 +47,8 @@ public class CorsConfig {
                             "http://localhost:*",
                             "http://127.0.0.1:*",
                             "https://sabarigiri-code.github.io",
-                            "https://*.github.io"
+                            "https://*.github.io",
+                            "https://*.vercel.app"
                         )
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
                         .allowedHeaders("*")
