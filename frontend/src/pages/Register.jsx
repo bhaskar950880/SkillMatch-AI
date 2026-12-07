@@ -32,9 +32,6 @@ const Register = () => {
     });
   }, []);
 
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [otpError, setOtpError] = useState('');
   const [toastMessage, setToastMessage] = useState(null);
 
   // Calculate password strength
@@ -96,8 +93,9 @@ const Register = () => {
     e.preventDefault();
     if (validateForm()) {
       setIsLoading(true);
+      const cleanEmail = formData.email.trim().toLowerCase();
       try {
-        const checkRes = await api.get(`/auth/check-email?email=${encodeURIComponent(formData.email)}`);
+        const checkRes = await api.get(`/auth/check-email?email=${encodeURIComponent(cleanEmail)}`);
         if (checkRes.data.exists) {
           setErrors(prev => ({ ...prev, email: 'This email is already registered.' }));
           setToastMessage({ type: 'error', message: 'User already exists with this email! Please sign in.' });
@@ -112,53 +110,30 @@ const Register = () => {
           return;
         }
 
-        // 1. Send OTP to email
-        await api.post('/auth/send-otp', { email: formData.email });
-        setShowOtpModal(true);
+        // 1. Register user directly (no OTP verification)
+        await api.post('/auth/register', {
+          name: formData.fullName.trim(),
+          email: cleanEmail,
+          password: formData.password
+        });
+
+        // 2. Auto-login after registration
+        const loginRes = await api.post('/auth/login', {
+          email: cleanEmail,
+          password: formData.password
+        });
+
+        localStorage.setItem('token', loginRes.data.token);
+        localStorage.setItem('user', JSON.stringify(loginRes.data.user));
+        navigate(location.state?.returnTo || '/dashboard');
       } catch (err) {
         console.error("Registration error:", err);
         const serverMsg = err.response?.data?.message;
-        const msg = serverMsg || (err.message === 'Network Error' ? 'Cannot reach server. Is backend running on port 8080?' : 'Failed to send OTP. Try again.');
+        const msg = serverMsg || (err.message === 'Network Error' ? 'Cannot reach server. Is backend running on port 8080?' : 'Registration failed. Please try again.');
         setErrors({ email: msg });
       } finally {
         setIsLoading(false);
       }
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (!otp || otp.length < 6) {
-      setOtpError('Please enter a valid 6-digit OTP');
-      return;
-    }
-    
-    setIsLoading(true);
-    setOtpError('');
-    try {
-      // 2. Verify OTP
-      await api.post('/auth/verify-otp', { email: formData.email, otp: otp });
-
-      // 3. Register user
-      await api.post('/auth/register', {
-        name: formData.fullName,
-        email: formData.email,
-        password: formData.password
-      });
-      
-      // 4. Auto-login after registration
-      const loginRes = await api.post('/auth/login', {
-        email: formData.email,
-        password: formData.password
-      });
-      
-      localStorage.setItem('token', loginRes.data.token);
-      localStorage.setItem('user', JSON.stringify(loginRes.data.user));
-      setShowOtpModal(false);
-      navigate(location.state?.returnTo || '/dashboard');
-    } catch (err) {
-      setOtpError(err.response?.data?.message || 'Invalid OTP or Registration Failed');
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -329,40 +304,6 @@ const Register = () => {
           </NavLink>
         </div>
       </CardContent>
-
-      {/* OTP Verification Modal */}
-      {showOtpModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 animate-in fade-in zoom-in duration-200">
-            <h3 className="text-xl font-bold text-slate-900 text-center mb-2">Verify Your Email</h3>
-            <p className="text-sm text-slate-500 text-center mb-6">
-              We've sent a 6-digit code to <span className="font-semibold text-slate-700">{formData.email}</span>
-            </p>
-            
-            <div className="space-y-4">
-              <Input
-                label="Enter OTP"
-                placeholder="000000"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                maxLength={6}
-                error={otpError}
-                className="text-center text-xl tracking-widest"
-              />
-              <Button onClick={handleVerifyOtp} className="w-full" isLoading={isLoading}>
-                Verify & Create Account
-              </Button>
-              <button 
-                onClick={() => setShowOtpModal(false)}
-                className="w-full text-sm text-slate-500 hover:text-slate-700 transition-colors"
-                disabled={isLoading}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </Card>
   );
 };
